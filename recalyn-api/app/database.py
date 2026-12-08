@@ -1,15 +1,27 @@
 import os
+from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
 
-DATABASE_URL = os.getenv("DATABASE_URL", "sqlite:///./recalyn.db")
+raw_url = os.getenv("DATABASE_URL", "").strip()
+if raw_url.startswith("psql "):
+    raw_url = raw_url[5:].strip()
+raw_url = raw_url.strip("'\"")
 
-if DATABASE_URL.startswith("postgres://"):
-    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgres://"):]
-elif DATABASE_URL.startswith("postgresql://"):
-    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgresql://"):]
-elif DATABASE_URL.startswith("postgresql+psycopg2://"):
-    DATABASE_URL = "postgresql+psycopg://" + DATABASE_URL[len("postgresql+psycopg2://"):]
+if not raw_url:
+    default_sqlite = "sqlite:////tmp/recalyn.db" if os.getenv("VERCEL") else "sqlite:///./recalyn.db"
+    DATABASE_URL = default_sqlite
+else:
+    if raw_url.startswith("postgres://"):
+        raw_url = "postgresql+psycopg://" + raw_url[len("postgres://"):]
+    elif raw_url.startswith("postgresql://"):
+        raw_url = "postgresql+psycopg://" + raw_url[len("postgresql://"):]
+    elif raw_url.startswith("postgresql+psycopg2://"):
+        raw_url = "postgresql+psycopg://" + raw_url[len("postgresql+psycopg2://"):]
+
+    parts = urlsplit(raw_url)
+    filtered_query = [(k, v) for k, v in parse_qsl(parts.query) if k != "channel_binding"]
+    DATABASE_URL = urlunsplit((parts.scheme, parts.netloc, parts.path, urlencode(filtered_query), parts.fragment))
 
 connect_args = {"check_same_thread": False} if DATABASE_URL.startswith("sqlite") else {}
 
