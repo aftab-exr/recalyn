@@ -17,7 +17,7 @@
         "buildType": "apk"
       },
       "env": {
-        "EXPO_PUBLIC_API_URL": "https://recalyn.onrender.com"
+        "EXPO_PUBLIC_API_URL": "https://recalyn-api.vercel.app"
       }
     },
     "production": {
