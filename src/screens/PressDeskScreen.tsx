@@ -10,10 +10,13 @@ import {
   View,
 } from 'react-native';
 import * as DocumentPicker from 'expo-document-picker';
+import * as FileSystem from 'expo-file-system';
 import { ingestPdfFile } from '../config/api';
 import { PrintMode, RisoTheme } from '../theme/risograph';
 import { GradeTelemetry, StudyDeck } from '../types/study';
 import { FolioDivider, RisoBadge, RisoButton, RisoCard } from '../components/RisoPrimitives';
+
+const MAX_PDF_BYTES = Math.floor(3.2 * 1024 * 1024); // 3.2 MB raw (~4.27 MB base64, under Vercel's 4.5 MB limit)
 
 export function PressDeskScreen({
   mode,
@@ -92,6 +95,24 @@ export function PressDeskScreen({
       if (result.canceled || !result.assets?.[0]) return;
 
       const asset = result.assets[0];
+
+      let fileSize = asset.size;
+      if (fileSize == null) {
+        const info = await FileSystem.getInfoAsync(asset.uri);
+        if (info.exists && 'size' in info) {
+          fileSize = info.size;
+        }
+      }
+
+      if (fileSize && fileSize > MAX_PDF_BYTES) {
+        const sizeMb = (fileSize / (1024 * 1024)).toFixed(1);
+        Alert.alert(
+          'PDF Exceeds 3.2 MB Limit',
+          `Selected file is ${sizeMb} MB. Please choose a PDF under 3.2 MB so it fits within the serverless upload limit.`
+        );
+        return;
+      }
+
       setUploading(true);
 
       const persistedDeck = await ingestPdfFile(asset.uri, asset.name || 'document.pdf');
